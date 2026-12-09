@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Shared calendar dimension for NYC transportation analytics.
+    columns:
+      - name: date_key
+        tests:
+          - unique
+          - not_null
+
+      - name: calendar_date
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_borough
+    description: Dimension containing NYC boroughs.
+    columns:
+      - name: borough_key
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_complaint_type
+    description: NYC DOT service request complaint categories.
+    columns:
+      - name: complaint_type_key
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_vehicle_class
+    description: MTA vehicle classifications.
+    columns:
+      - name: vehicle_class_key
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_detection_location
+    description: MTA congestion relief zone detection locations.
+    columns:
+      - name: detection_location_key
+        tests:
+          - unique
+          - not_null
+
+  - name: fct_nyc_311_dot
+    description: One row per NYC DOT service request.
+    columns:
+      - name: request_id
+        tests:
+          - unique
+          - not_null
+
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+
+      - name: borough_key
+        tests:
+          - relationships:
+              to: ref('dim_borough')
+              field: borough_key
+
+      - name: complaint_type_key
+        tests:
+          - relationships:
+              to: ref('dim_complaint_type')
+              field: complaint_type_key
+
+  - name: fct_mta_crz_entries
+    description: MTA congestion relief zone vehicle entry counts.
+    columns:
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+
+      - name: vehicle_class_key
+        tests:
+          - relationships:
+              to: ref('dim_vehicle_class')
+              field: vehicle_class_key
+
+      - name: detection_location_key
+        tests:
+          - relationships:
+              to: ref('dim_detection_location')
+              field: detection_location_key
+
+      - name: crz_entries
+        tests:
+          - not_null
