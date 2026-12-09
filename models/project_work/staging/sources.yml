@@ -3,7 +3,7 @@ version: 2
 
 sources:
   - name: raw
-    description: Raw data loaded from NYC Open Data
+    description: Raw NYC transportation data
     database: michaelcis9440
     schema: nyc_project_raw_data
     tables:
@@ -11,3 +11,8 @@ sources:
         description: |
           NYC 311 service requests for the Department of Transportation.
           One row per service request.
+
+      - name: source_mta_crz_entries
+        description: |
+          MTA Congestion Relief Zone vehicle entry data.
+          Used to analyze traffic patterns and congestion pricing.
