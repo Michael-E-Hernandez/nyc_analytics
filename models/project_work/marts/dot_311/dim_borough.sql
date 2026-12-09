@@ -13,7 +13,8 @@ WITH source AS (
             'BROOKLYN',
             'QUEENS',
             'BRONX',
-            'STATEN ISLAND'
+            'STATEN ISLAND',
+            'UNKNOWN OR CITYWIDE'
         )
 
 )
