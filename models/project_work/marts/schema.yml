@@ -1,3 +1,4 @@
+
 version: 2
 
 models:
@@ -63,6 +64,7 @@ models:
 
       - name: borough_key
         tests:
+          - not_null
           - relationships:
               to: ref('dim_borough')
               field: borough_key
