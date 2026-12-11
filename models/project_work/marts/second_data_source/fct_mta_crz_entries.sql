@@ -1,9 +1,10 @@
+
 {{ config(materialized='table') }}
 
 WITH entries AS (
 
     SELECT *
-    FROM {{ ref('stg_mta_crz_entries') }}
+    FROM {{ ref('int_mta_crz_entries_grain') }}
 
 ),
 
@@ -46,6 +47,11 @@ SELECT
     e.crz_entries,
     e.excluded_roadway_entries,
 
+    -- Data quality and grain metadata
+    e.source_row_count,
+    e.is_repeated_interval,
+
+    -- Load metadata
     CURRENT_TIMESTAMP() AS _fct_loaded_at
 
 FROM entries e
