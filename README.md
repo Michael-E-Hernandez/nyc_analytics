@@ -1,127 +1,148 @@
 
-# NYC Congestion Pricing: Transportation Analytics Warehouse
-
-**Author:** Michael E. Hernandez  
-**Institution:** Baruch College - Zicklin School of Business  
-**Program:** MS in Business Analytics  
-**Course:** CIS 9440 - Data Warehousing  
-**Semester:** Fall 2026
+# NYC Transportation Analytics Data Warehouse
 
 ## Project Overview
 
-This project develops a dimensional data warehouse integrating NYC 311 Department of Transportation service requests and MTA Congestion Relief Zone vehicle entry data.
+This project integrates NYC DOT 311 service requests and MTA Congestion Relief Zone (CRZ) vehicle entry data into a unified dimensional data warehouse using Google BigQuery, dbt, and Kimball modeling principles.
 
-The objective is to support analysis of the relationship between traffic patterns and transportation-related complaints across comparable reporting periods.
+The objective is to investigate changes in transportation-related complaints across New York City following the implementation of congestion pricing, with particular attention to potential geographic spillover outside the congestion zone.
+
+Developed for CIS 9440 at Baruch College, Zicklin School of Business.
+
+## Research Questions
+
+- How have traffic-entry patterns and transportation-related complaints changed over time?
+- How do peak and off-peak traffic patterns relate to different types of transportation complaints?
+- How has the geographic distribution of complaints changed inside, near, and outside the congestion pricing zone?
 
 ## Technology Stack
 
 - Google BigQuery
 - dbt Cloud
-- GoogleSQL
-- Jinja
-- YAML
-- Git and GitHub
-- dbt-utils
+- SQL
+- BigQuery GIS
+- GitHub
+- Looker Studio (planned)
 
 ## Data Sources
 
-- NYC 311 Service Requests
-- MTA Congestion Relief Zone Vehicle Entries
-
-## ELT Architecture
-
-The pipeline follows the Kimball dimensional modeling methodology and consists of three layers:
-
-1. Raw data
-2. Staging and data transformation
-3. Dimensional warehouse and data marts
-
-Both data marts share a conformed calendar dimension, enabling cross-source analysis.
-
-## BigQuery Datasets
-
-| Layer | Dataset |
+| Source | Description |
 |---|---|
-| Raw | nyc_project_raw_data |
-| Staging | nyc_homework_staging |
-| Warehouse | nyc_homework_warehouse_marts |
+| NYC Open Data | NYC DOT 311 service requests |
+| NY State Open Data | MTA CRZ vehicle entry observations |
+| NY State Open Data | MTA congestion zone geographic boundary |
 
-## Project Structure
+## Data Warehouse Architecture
 
-```text
-nyc_analytics/
-├── macros/
-│   └── generate_schema_name.sql
-├── models/
-│   └── project_work/
-│       ├── staging/
-│       │   ├── sources.yml
-│       │   ├── test_311_sample.sql
-│       │   ├── stg_nyc_311_dot.sql
-│       │   └── stg_mta_crz_entries.sql
-│       └── marts/
-│           ├── conformed/
-│           │   └── dim_date.sql
-│           ├── dot_311/
-│           │   ├── dim_borough.sql
-│           │   ├── dim_complaint_type.sql
-│           │   └── fct_nyc_311_dot.sql
-│           ├── second_data_source/
-│           │   ├── dim_vehicle_class.sql
-│           │   ├── dim_detection_location.sql
-│           │   └── fct_mta_crz_entries.sql
-│           └── schema.yml
-├── dbt_project.yml
-├── packages.yml
-└── README.md
+The project follows a layered ELT architecture:
+
+    Raw Data → Staging → Intermediate → Dimensional Warehouse → BI
+
+Two independent fact tables preserve their respective grains while sharing conformed date and time dimensions.
+
+| Fact Table | Grain | Records |
+|---|---|---:|
+| fct_nyc_311_dot | One row per service request | 1,508,668 |
+| fct_mta_crz_entries | Ten-minute interval by vehicle class and detection location | 7,184,160 |
+
+### Dimensional Model
+
+```mermaid
+flowchart LR
+    DATE[dim_date] --> F311[fct_nyc_311_dot]
+    DATE --> FMTA[fct_mta_crz_entries]
+    TIME[dim_time] --> F311
+    TIME --> FMTA
+    BOROUGH[dim_borough] --> F311
+    COMPLAINT[dim_complaint_type] --> F311
+    LOCATION[dim_location] --> F311
+    STATUS[dim_request_status] --> F311
+    VEHICLE[dim_vehicle_class] --> FMTA
+    DETECTION[dim_detection_location] --> FMTA
 ```
 
-## Data Quality and Validation
+The conformed dimensions enable cross-mart analysis at compatible temporal aggregation levels without compromising the original fact table grains.
+
+## Key Engineering Accomplishments
+
+- Integrated independent datasets with different fact table grains.
+- Developed eight dimension tables and two fact tables.
+- Implemented geographic classifications using official MTA boundary polygons.
+- Resolved repeated MTA reporting intervals associated with daylight saving time while preserving vehicle counts.
+- Optimized surrogate key generation to overcome BigQuery computational resource limits.
+- Implemented automated data quality and referential integrity tests.
+
+## Data Validation
 
 | Metric | Result |
 |---|---:|
-| NYC 311 fact records | 1,505,451 |
-| MTA fact records | 7,185,024 |
-| Total fact records | 8,690,475 |
-| Dimension tables | 5 |
-| Fact tables | 2 |
-| Automated data quality tests | 24 |
-| Successful build operations | 34 |
-| Build errors | 0 |
-| Build warnings | 0 |
-| Missing foreign keys observed | 0 |
+| Total fact records | 8,692,828 |
+| CRZ vehicle entries preserved | 335,596,379 |
+| dbt models | 15 |
+| Automated tests passed | 55/55 |
+| Reconciliation checks passed | 10/10 |
+| Missing dimension keys | 0 |
+| Full warehouse build | 70/70 passed |
+| Build execution time | 26.2 seconds |
 
-### Data Quality Remediation
+Validation completed December 12, 2026.
 
-During validation, 18,800 NYC 311 records were identified without matching borough dimension keys.
+## BigQuery Environment
 
-The original UNKNOWN OR CITYWIDE classification was incorporated into the borough dimension, resolving the missing foreign keys without removing historical records.
+**Project:** michaelcis9440
 
-## Running the Pipeline
+| Dataset | Purpose |
+|---|---|
+| nyc_project_raw_data | Raw source data |
+| nyc_homework_staging | Cleaned and standardized data |
+| nyc_homework_warehouse_marts | Dimensional warehouse |
 
-With an authenticated BigQuery connection and the required raw source tables available, execute:
+## Reproducing the Project
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Michael-E-Hernandez/nyc_analytics.git
+cd nyc_analytics
+```
+
+Configure the BigQuery connection, create the required datasets, and load the raw source tables.
+
+Install dependencies and build the warehouse:
 
 ```bash
 dbt deps
 dbt build --select project_work
 ```
 
-To execute data quality tests independently:
+Generate project documentation:
 
 ```bash
-dbt test
+dbt docs generate
 ```
 
-## Future Development
+## Analytical Limitations
 
-- Implement additional dimensions from the original dimensional model.
-- Validate the composite grain of MTA vehicle entry records.
-- Develop shared time-of-day and rush-hour classifications.
-- Build analytical dashboards and reporting models.
-- Analyze associations between congestion patterns and transportation complaints.
+NYC 311 complaints represent reported transportation problems rather than direct traffic measurements. The project investigates descriptive relationships and potential geographic spillover patterns without claiming causation.
 
 ## Project Status
 
-Milestone 4 - ELT implementation and validation completed.
+- [x] Raw data integration
+- [x] Staging transformations
+- [x] Dimensional modeling
+- [x] Conformed dimensions
+- [x] Geographic enrichment
+- [x] Automated testing
+- [x] Warehouse validation
+- [ ] Cross-mart analytical queries
+- [ ] Business intelligence dashboard
+- [ ] Final research findings
 
-Developed as part of the MS in Business Analytics program at Baruch College.
+## Author
+
+**Michael Hernandez**
+
+MS in Business Analytics  
+Baruch College – Zicklin School of Business
+
+CIS 9440 | Data Warehousing and Analytics
