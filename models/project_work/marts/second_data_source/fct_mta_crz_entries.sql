@@ -15,6 +15,13 @@ dim_date AS (
 
 ),
 
+dim_time AS (
+
+    SELECT *
+    FROM {{ ref('dim_time') }}
+
+),
+
 dim_vehicle_class AS (
 
     SELECT *
@@ -32,6 +39,7 @@ dim_detection_location AS (
 SELECT
     -- Foreign keys
     dd.date_key,
+    dt.time_key,
     vc.vehicle_class_key,
     dl.detection_location_key,
 
@@ -47,7 +55,7 @@ SELECT
     e.crz_entries,
     e.excluded_roadway_entries,
 
-    -- Data quality and grain metadata
+    -- Data quality metadata
     e.source_row_count,
     e.is_repeated_interval,
 
@@ -58,6 +66,9 @@ FROM entries e
 
 LEFT JOIN dim_date dd
     ON e.toll_date = dd.calendar_date
+
+LEFT JOIN dim_time dt
+    ON TIME(e.toll_10_minute_block) = dt.time_block
 
 LEFT JOIN dim_vehicle_class vc
     ON TRIM(e.vehicle_class) = vc.vehicle_class
