@@ -2,6 +2,9 @@
 version: 2
 
 models:
+
+  # CONFORMED DIMENSIONS
+
   - name: dim_date
     description: Shared calendar dimension for NYC transportation analytics.
     columns:
@@ -15,8 +18,23 @@ models:
           - unique
           - not_null
 
+  - name: dim_time
+    description: Shared time dimension containing 144 ten-minute reporting intervals.
+    columns:
+      - name: time_key
+        tests:
+          - unique
+          - not_null
+
+      - name: time_block
+        tests:
+          - unique
+          - not_null
+
+  # NYC 311 DIMENSIONS
+
   - name: dim_borough
-    description: Dimension containing NYC boroughs.
+    description: NYC boroughs including unknown and citywide classifications.
     columns:
       - name: borough_key
         tests:
@@ -24,12 +42,40 @@ models:
           - not_null
 
   - name: dim_complaint_type
-    description: NYC DOT service request complaint categories.
+    description: NYC DOT complaint types and derived analytical classifications.
     columns:
       - name: complaint_type_key
         tests:
           - unique
           - not_null
+
+  - name: dim_location
+    description: Geographic complaint locations classified relative to the congestion zone.
+    columns:
+      - name: location_key
+        tests:
+          - unique
+          - not_null
+
+      - name: crz_location_status
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - 'Inside CRZ'
+                - 'Near CRZ'
+                - 'Outside CRZ'
+                - 'Unknown'
+
+  - name: dim_request_status
+    description: Standardized NYC 311 service request statuses.
+    columns:
+      - name: request_status_key
+        tests:
+          - unique
+          - not_null
+
+  # MTA DIMENSIONS
 
   - name: dim_vehicle_class
     description: MTA vehicle classifications.
@@ -40,15 +86,56 @@ models:
           - not_null
 
   - name: dim_detection_location
-    description: MTA congestion relief zone detection locations.
+    description: MTA congestion relief zone detection groups and regions.
     columns:
       - name: detection_location_key
         tests:
           - unique
           - not_null
 
+  # MTA INTERMEDIATE MODEL
+
+  - name: int_mta_crz_entries_grain
+    description: Consolidated MTA observations preserving vehicle counts across repeated local-time intervals.
+
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - toll_date
+            - toll_10_minute_block
+            - detection_group
+            - vehicle_class
+
+    columns:
+      - name: toll_date
+        tests:
+          - not_null
+
+      - name: toll_10_minute_block
+        tests:
+          - not_null
+
+      - name: detection_group
+        tests:
+          - not_null
+
+      - name: vehicle_class
+        tests:
+          - not_null
+
+      - name: crz_entries
+        tests:
+          - not_null
+
+      - name: source_row_count
+        tests:
+          - not_null
+
+  # NYC 311 FACT TABLE
+
   - name: fct_nyc_311_dot
-    description: One row per NYC DOT service request.
+    description: One row per NYC DOT service request with geographic, temporal and complaint dimensions.
+
     columns:
       - name: request_id
         tests:
@@ -62,6 +149,13 @@ models:
               to: ref('dim_date')
               field: date_key
 
+      - name: time_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_time')
+              field: time_key
+
       - name: borough_key
         tests:
           - not_null
@@ -71,12 +165,42 @@ models:
 
       - name: complaint_type_key
         tests:
+          - not_null
           - relationships:
               to: ref('dim_complaint_type')
               field: complaint_type_key
 
+      - name: location_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_location')
+              field: location_key
+
+      - name: request_status_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_request_status')
+              field: request_status_key
+
+      - name: request_count
+        tests:
+          - not_null
+
+  # MTA FACT TABLE
+
   - name: fct_mta_crz_entries
-    description: MTA congestion relief zone vehicle entry counts.
+    description: Vehicle entry observations at the consolidated ten-minute reporting grain.
+
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - date_key
+            - time_key
+            - vehicle_class_key
+            - detection_location_key
+
     columns:
       - name: date_key
         tests:
@@ -85,18 +209,31 @@ models:
               to: ref('dim_date')
               field: date_key
 
+      - name: time_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_time')
+              field: time_key
+
       - name: vehicle_class_key
         tests:
+          - not_null
           - relationships:
               to: ref('dim_vehicle_class')
               field: vehicle_class_key
 
       - name: detection_location_key
         tests:
+          - not_null
           - relationships:
               to: ref('dim_detection_location')
               field: detection_location_key
 
       - name: crz_entries
+        tests:
+          - not_null
+
+      - name: source_row_count
         tests:
           - not_null
